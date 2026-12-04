@@ -1,4 +1,3 @@
-
 .data
 	titulo: 	.asciiz " CALCULADORA MIPS FPU (MMIO)\n"
 	separador1: 	.asciiz "\n====================================\n"
@@ -20,18 +19,8 @@
 .text
 .globl main
 
-	#move $f20, $zero
-
 main: 
-	#la $a0, separador1
-	#jal imprime_string
-	#la $a0, titulo
-	#jal imprime_string
-	#la $a0, separador1
-	#jal imprime_string
-	
 # primeiro valor
-
 	la $a0, reutilizarMsg
 	jal imprime_string
 	jal ler_caracter
@@ -86,7 +75,7 @@ multiplicacao:
 
 divisao:
 	mtc1  $zero, $f22           # $f2 = 0.0 (os bits 0x00000000 são +0.0 em IEEE 754)
-        c.eq.s $f0, $f22            # flag = (f0 == 0.0)
+        c.eq.s $f0, $f22
         bc1f  calcDiv
 	la $a0, erroMsgDiv
 	jal imprime_string
@@ -96,10 +85,6 @@ calcDiv:
 	j exibir
 
 exibir: 
-	#mov.s $f1, $f12
-	#la $a0, separador2
-	#jal imprime_string
-	
 	la $a0, resultado
 	jal imprime_string
 	mov.s $f20, $f12
@@ -124,74 +109,74 @@ continuar:
 ## ------------------------------ FUNCAO PARA LER UM NUMERO FLOAT ----------------------------
 ## funcao de leitura do teclado
 ler_teclado:
-        lui   $t0, 0xffff          # base MMIO
-        li    $t3, 10              # base decimal
-        move    $v0, $zero               # parte inteira
-        move    $t6, $zero               # parte fracionária (como inteiro)
-        li    $t7, 1               # divisor: 1, 10, 100, ...
-        move    $t4, $zero               # sinal (1 = negativo)
-        move    $t8, $zero               # já viu '.'?
-        move    $t9, $zero               # já leu algum caractere?
+        lui $t0, 0xffff          # base MMIO
+        li $t3, 10              # base decimal
+        move $v0, $zero         # parte inteira
+        move $t6, $zero         # parte fracionária (como inteiro)
+        li $t7, 1  
+        move $t4, $zero  
+        move $t8, $zero 
+        move $t9, $zero 
 
 espera:
-        lw    $t1, 0($t0)          # Receiver Control
-        andi  $t1, $t1, 1
-        beq   $t1, $zero, espera
+        lw $t1, 0($t0)
+        andi $t1, $t1, 1
+        beq $t1, $zero, espera
 
-        lw    $t2, 4($t0)          # Receiver Data (ASCII)
+        lw $t2, 4($t0)
 
-        beq   $t2, 10, fim         # Enter
-        beq   $t2, 45, trata_sinal # '-'
-        beq   $t2, 46, trata_ponto # '.'
-        blt   $t2, 48, espera      # ignora não-dígitos
-        bgt   $t2, 57, espera
+        beq $t2, 10, fim 
+        beq $t2, 45, trata_sinal
+        beq $t2, 46, trata_ponto 
+        blt $t2, 48, espera
+        bgt $t2, 57, espera
 
-        addi  $t5, $t2, -48        # valor do dígito
-        bnez  $t8, frac            # depois do '.'?
+        addi $t5, $t2, -48  
+        bnez $t8, frac   
 
-        mul   $v0, $v0, $t3        # parte inteira: v0 = v0*10 + d
-        add   $v0, $v0, $t5
-        j     marca
+        mul $v0, $v0, $t3
+        add $v0, $v0, $t5
+        j marca
 
 frac:
-        mul   $t6, $t6, $t3        # fração: t6 = t6*10 + d
-        add   $t6, $t6, $t5
-        mul   $t7, $t7, $t3        # divisor *= 10
-        j     marca
+        mul $t6, $t6, $t3
+        add $t6, $t6, $t5
+        mul $t7, $t7, $t3 
+        j marca
 
 trata_sinal:
-        bnez  $t9, espera          # '-' só é válido como 1º caractere
-        li    $t4, 1
-        j     marca
+        bnez $t9, espera
+        li $t4, 1
+        j marca
 
 trata_ponto:
-        bnez  $t8, espera          # ignora segundo '.'
-        li    $t8, 1
+        bnez $t8, espera
+        li $t8, 1
 
 marca:
-        li    $t9, 1               # já leu algo
+        li $t9, 1
 
-eco:                               # mostra o caractere no display
-        lw    $t1, 8($t0)          # Transmitter Control
-        andi  $t1, $t1, 1
-        beq   $t1, $zero, eco
-        sw    $t2, 12($t0)         # Transmitter Data
-        j     espera
+# mostra o caractere no display
+eco:                              
+        lw $t1, 8($t0)
+        andi $t1, $t1, 1
+        beq $t1, $zero, eco
+        sw $t2, 12($t0)
+        j espera
 
 fim:
-        mtc1  $v0, $f0             # parte inteira -> float
+        mtc1 $v0, $f0
         cvt.s.w $f0, $f0
-        mtc1  $t6, $f2             # numerador da fração -> float
+        mtc1 $t6, $f2
         cvt.s.w $f2, $f2
-        mtc1  $t7, $f4             # divisor -> float
+        mtc1 $t7, $f4 
         cvt.s.w $f4, $f4
-        div.s $f2, $f2, $f4        # fração = t6 / t7
-        add.s $f0, $f0, $f2        # inteiro + fração
+        div.s $f2, $f2, $f4 
+        add.s $f0, $f0, $f2 
 
-        beqz  $t4, ret
-        neg.s $f0, $f0             # aplica o sinal
+        beqz $t4, ret
 ret:
-        jr    $ra
+        jr $ra
 		
 ## -------------------------------------------------------------------------------------------	
 ## --------------------------------- FUNCAO PARA MOSTRAR UM FLOAT ----------------------------
@@ -199,107 +184,102 @@ imprimir_float:
         addi  $sp, $sp, -4
         sw    $ra, 0($sp)
 
-        # 1) sinal: testa o bit 31 do padrão IEEE 754
-        mfc1  $t5, $f12
-        bgez  $t5, positivo
-        li    $a0, 45              # '-'
-        jal   escreve_char
-        abs.s $f12, $f12           # trabalha com o módulo
+        #sinal: testa o bit 31 do padrão IEEE 754
+        mfc1 $t5, $f12
+        bgez $t5, positivo
+        li $a0, 45 
+        jal escreve_char
+        abs.s $f12, $f12 
 positivo:
 
-        # 2) arredondamento na 6ª casa decimal
-        la    $t0, arredonda
-        lwc1  $f2, 0($t0)
+        #arredondamento na 6ª casa decimal
+        la $t0, arredonda
+        lwc1 $f2, 0($t0)
         add.s $f12, $f12, $f2
 
-        # 3) separa parte inteira e fração
-        trunc.w.s $f4, $f12        # parte inteira (bits de inteiro em $f4)
-        mfc1  $a0, $f4             # passa para $a0
-        cvt.s.w $f6, $f4           # parte inteira de volta como float
-        sub.s $f8, $f12, $f6       # fração = valor - inteira  (0 <= f < 1)
+        #separa parte inteira e fração
+        trunc.w.s $f4, $f12
+        mfc1  $a0, $f4 
+        cvt.s.w $f6, $f4 
+        sub.s $f8, $f12, $f6 
 
-        # 4) imprime parte inteira e o ponto
-        jal   imprimir_uint
-        li    $a0, 46              # '.'
-        jal   escreve_char
+        #imprime parte inteira e o ponto
+        jal imprimir_uint
+        li $a0, 46
+        jal escreve_char
 
-        # 5) dígitos da fração
-        la    $t0, dez
-        lwc1  $f10, 0($t0)
-        li    $t6, 6               # número de casas decimais
+        #dígitos da fração
+        la $t0, dez
+        lwc1 $f10, 0($t0)
+        li $t6, 6  
 frac_loop:
-        mul.s $f8, $f8, $f10       # fração *= 10
-        trunc.w.s $f4, $f8         # dígito (0..9)
-        mfc1  $t2, $f4
+        mul.s $f8, $f8, $f10 
+        trunc.w.s $f4, $f8 
+        mfc1 $t2, $f4
         cvt.s.w $f6, $f4
-        sub.s $f8, $f8, $f6        # remove o dígito, sobra a fração
-        addi  $a0, $t2, 48         # ASCII
-        jal   escreve_char
-        addi  $t6, $t6, -1
-        bnez  $t6, frac_loop
+        sub.s $f8, $f8, $f6 
+        addi $a0, $t2, 48
+        jal escreve_char
+        addi $t6, $t6, -1
+        bnez $t6, frac_loop
 
-        # 6) newline e retorno
-        li    $a0, 10
-        jal   escreve_char
-        lw    $ra, 0($sp)
-        addi  $sp, $sp, 4
-        jr    $ra
-
-
-# void imprimir_uint($a0 = inteiro >= 0)   (o seu código, como sub-rotina)
+        #retorno
+        li $a0, 10
+        jal escreve_char
+        lw $ra, 0($sp)
+        addi $sp, $sp, 4
+        jr $ra
+        
 imprimir_uint:
-        addi  $sp, $sp, -4
-        sw    $ra, 0($sp)          # salva $ra (vamos usar jal)
-        li    $t3, 10
-        li    $t4, 0
-        move  $t5, $a0
+        addi $sp, $sp, -4
+        sw $ra, 0($sp)
+        li $t3, 10
+        li $t4, 0
+        move $t5, $a0
 ext:
-        div   $t5, $t3
-        mflo  $t5                  # quociente
-        mfhi  $t2                  # resto
-        addi  $t2, $t2, 48
-        addi  $sp, $sp, -4
-        sw    $t2, 0($sp)          # empilha
-        addi  $t4, $t4, 1
-        bnez  $t5, ext
+        div $t5, $t3
+        mflo $t5
+        mfhi $t2 
+        addi $t2, $t2, 48
+        addi $sp, $sp, -4
+        sw $t2, 0($sp) 
+        addi $t4, $t4, 1
+        bnez $t5, ext
 imp:
-        lw    $a0, 0($sp)          # desempilha
-        addi  $sp, $sp, 4
-        jal   escreve_char
-        addi  $t4, $t4, -1
-        bnez  $t4, imp
-        lw    $ra, 0($sp)
-        addi  $sp, $sp, 4
-        jr    $ra
+        lw $a0, 0($sp) 
+        addi $sp, $sp, 4
+        jal escreve_char
+        addi $t4, $t4, -1
+        bnez $t4, imp
+        lw $ra, 0($sp)
+        addi $sp, $sp, 4
+        jr $ra
 
-
-# void escreve_char($a0 = caractere)   usa $t0, $t1
 escreve_char:
-        lui   $t0, 0xffff
+        lui $t0, 0xffff
 espera_tx:
-        lw    $t1, 8($t0)          # Transmitter Control
-        andi  $t1, $t1, 1
-        beq   $t1, $zero, espera_tx
-        sw    $a0, 12($t0)         # Transmitter Data
-        jr    $ra
+        lw $t1, 8($t0)
+        andi $t1, $t1, 1
+        beq $t1, $zero, espera_tx
+        sw $a0, 12($t0) 
+        jr $ra
         
 #------------------------------------------------------------------------       
-# funcao para  imprimir uma string			
+#funcao para  imprimir uma string			
 imprime_string:
-	# $a0 = endereço da string
-	lui $t0, 0xffff            # base do MMIO
+	lui $t0, 0xffff 
 
 prox_char:
-	lb $t2, 0($a0)             # pega 1 caractere (1 byte)
-	beq $t2, $zero, fim_string # se for 0, acabou
+	lb $t2, 0($a0)
+	beq $t2, $zero, fim_string 
 
 espera_disp:
-	lw $t1, 8($t0)             # status do display
-	andi $t1, $t1, 1           # isola o bit "pronto"
+	lw $t1, 8($t0) 
+	andi $t1, $t1, 1 
 	beq $t1, $zero, espera_disp
 
-	sw $t2, 12($t0)            # manda o caractere para o display
-	addi $a0, $a0, 1           # próximo caractere (+1 byte)
+	sw $t2, 12($t0)
+	addi $a0, $a0, 1
 	j prox_char
 
 fim_string:
